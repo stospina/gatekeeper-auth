@@ -27,9 +27,20 @@ Each family has two independent lifetime limits stored in
   `absolute_expires_at`. Terminates sessions that go inactive.
 
 Each `refresh_tokens` row holds only `family_id`, `token_hash`, `used_at`,
-and `created_at`. There is no per-token expiration column; validity is
-determined entirely by `used_at` and the family's state. There is no
-per-token revocation column; revocation always operates at the family level.
+and `created_at`. There is no per-token expiration column and no per-token
+revocation column.
+
+Expiration is excluded because the family is the sole source of truth for
+session validity. Adding a per-token expiration column would create two
+sources of truth that can disagree; without an explicit tiebreaker rule,
+any disagreement produces an undefined result. The family's
+`idle_expires_at` and `absolute_expires_at` already cover all expiration
+requirements. Note: short-lived timeouts such as 15 minutes belong to the
+JWT access token, not to the refresh token.
+
+Revocation is excluded because, in the MVP, revocation always operates at
+the family level via `refresh_token_families.revoked_at`. There is no case
+in which a single token is revoked without revoking its family.
 
 Losing all refresh-token state would prevent affected users from renewing
 their sessions. Already-issued access tokens would remain valid until

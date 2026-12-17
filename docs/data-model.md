@@ -125,15 +125,17 @@ A token is considered usable if and only if all four conditions hold:
 4. `refresh_token_families.idle_expires_at > now()` — the session has not been
    idle past its inactivity limit.
 
-There is no per-token expiration column. The validity window for a specific
-token is bounded by how often the legitimate client rotates: a rotated token
-is immediately marked `used_at` and cannot be reused. An unrotated token
-remains valid until one of the four conditions above fails.
+**Why there is no `expires_at` column on `refresh_tokens`:**
+The family is the sole source of truth for expiration. Adding a per-token
+expiration column would create two sources of truth that can disagree; without
+an explicit tiebreaker rule, any disagreement produces an undefined result.
+The family's `idle_expires_at` and `absolute_expires_at` already cover all
+expiration requirements, so a redundant column on the token would add bug
+surface without adding information.
 
-This simplifies the schema and removes a second source of truth. The trade-off
-is that a stolen unconsumed token is usable for as long as the family's idle
-timeout has not elapsed. This is acceptable in the MVP because rotation
-frequency bounds that window in practice.
+Note: short-lived timeouts such as 15 minutes belong to the JWT access token,
+not to the refresh token. The refresh token has no expiration window of its own;
+its validity is determined entirely by the family's limits.
 
 Each successful refresh performs exactly three writes in a single transaction:
 
